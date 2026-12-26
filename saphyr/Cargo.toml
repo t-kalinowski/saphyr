@@ -10,7 +10,7 @@ license = { workspace = true }
 version = { workspace = true }
 readme = { workspace = true }
 repository = { workspace = true }
-rust-version = { workspace = true }
+rust-version = "1.71.0"
 exclude = [
   # We don't need the documents.
   "/documents",
