@@ -130,3 +130,34 @@ fn core_schema_collection_tag() {
     assert!(items[1].as_str().is_some_and(|s| s == "12"));
     assert!(items[2].as_integer().is_some_and(|i| i == 12));
 }
+
+#[test]
+fn verbatim_core_tags_match_shorthand() {
+    let parse = |s| Yaml::load_from_str(s).unwrap();
+    assert_eq!(
+        parse("[!<tag:yaml.org,2002:str> true, !<tag:yaml.org,2002:int> 2]"),
+        parse("[!!str true, !!int 2]")
+    );
+    assert_eq!(parse("!<tag:yaml.org,2002:map> {}"), parse("!!map {}"));
+
+    let docs = parse("!<tag:yaml.org,2002:foo> 1");
+    let tag = docs[0].get_tag().unwrap();
+    assert!(tag.handle.is_empty());
+    assert_eq!(tag.suffix, "tag:yaml.org,2002:foo");
+}
+
+#[test]
+fn preserve_non_core_collection_tags() {
+    let docs = Yaml::load_from_str("!!omap [!!set {a, b}]").unwrap();
+    let Yaml::Tagged(tag, seq) = &docs[0] else {
+        panic!("expected tagged sequence");
+    };
+    assert_eq!(tag.handle, "tag:yaml.org,2002:");
+    assert_eq!(tag.suffix, "omap");
+    let Yaml::Tagged(tag, map) = &seq[0] else {
+        panic!("expected tagged mapping");
+    };
+    assert_eq!(tag.handle, "tag:yaml.org,2002:");
+    assert_eq!(tag.suffix, "set");
+    assert_eq!(map.as_mapping().unwrap().len(), 2);
+}

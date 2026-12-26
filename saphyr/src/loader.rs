@@ -374,7 +374,9 @@ where
                 let (mut node, anchor_id, tag) = self.doc_stack.pop().unwrap();
                 node = node.with_end_marker(mark);
                 if let Some(tag) = tag {
-                    if !tag.is_yaml_core_schema() {
+                    // Only !!seq and !!map restate the collection kind. Other
+                    // tags in the YAML namespace, such as !!set, carry information.
+                    if !tag.is_yaml_core_schema() || !matches!(tag.suffix.as_str(), "seq" | "map") {
                         node = node.into_tagged(tag);
                     }
                 }

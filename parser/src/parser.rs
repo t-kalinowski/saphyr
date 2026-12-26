@@ -98,6 +98,8 @@ pub enum Event<'input> {
     MappingEnd,
 }
 
+const YAML_PREFIX: &str = "tag:yaml.org,2002:";
+
 /// A YAML tag.
 #[derive(Clone, PartialEq, Debug, Eq, Ord, PartialOrd, Hash)]
 pub struct Tag {
@@ -118,7 +120,7 @@ impl Tag {
     /// Returns `true` if the handle is `tag:yaml.org,2002`, `false` otherwise.
     #[must_use]
     pub fn is_yaml_core_schema(&self) -> bool {
-        self.handle == "tag:yaml.org,2002:"
+        self.handle == YAML_PREFIX
     }
 }
 
@@ -1286,16 +1288,28 @@ impl<'input, T: Input> Parser<'input, T> {
         &self,
         span: Span,
         handle: &str,
-        suffix: String,
+        mut suffix: String,
     ) -> Result<Cow<'input, Tag>, ScanError> {
-        let tag = if handle == "!!" {
+        // A verbatim core tag such as !<tag:yaml.org,2002:str> has no handle.
+        // Resolve it independently of any %TAG directive that redefines !!.
+        let tag = if handle.is_empty()
+            && matches!(
+                suffix.strip_prefix(YAML_PREFIX),
+                Some("bool" | "float" | "int" | "null" | "str" | "seq" | "map")
+            ) {
+            suffix.drain(..YAML_PREFIX.len());
+            Tag {
+                handle: YAML_PREFIX.to_string(),
+                suffix,
+            }
+        } else if handle == "!!" {
             // "!!" is a shorthand for "tag:yaml.org,2002:". However, that default can be
             // overridden.
             Tag {
                 handle: self
                     .tags
                     .get("!!")
-                    .map_or_else(|| "tag:yaml.org,2002:".to_string(), ToString::to_string),
+                    .map_or_else(|| YAML_PREFIX.to_string(), ToString::to_string),
                 suffix,
             }
         } else if handle.is_empty() && suffix == "!" {
